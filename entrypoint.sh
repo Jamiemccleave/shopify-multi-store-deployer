@@ -8,6 +8,7 @@ echo
 echo "  'Multi Store Merge Bot' is using the following input:"
 echo "    - from_branch = '$INPUT_FROM_BRANCH'"
 echo "    - to_branch = '$INPUT_TO_BRANCH'"
+echo "    - exclude = '$INPUT_EXCLUDE'"
 echo "    - user_name = 'GitHub Action : Multi Store Merge Bot'"
 echo "    - user_email = '<>'"
 echo "    - push_token = $INPUT_PUSH_TOKEN = ${!INPUT_PUSH_TOKEN}"
@@ -16,6 +17,7 @@ echo
 # Setting the input branches and settings data as variables for later use
 input_from_branch="$INPUT_FROM_BRANCH"
 input_to_branch="$INPUT_TO_BRANCH"
+input_exclude="$INPUT_EXCLUDE"
 
 # Check if the push token environment variable is set; if not, terminate the script
 if [[ -z "${!INPUT_PUSH_TOKEN}" ]]; then
@@ -72,6 +74,17 @@ git checkout ${commit_hash} templates/\*.json 2>/dev/null || true
 git checkout ${commit_hash} sections/\*.json 2>/dev/null || true
 git checkout ${commit_hash} locales/\*.json 2>/dev/null || true
 git checkout ${commit_hash} config/settings_data.json 2>/dev/null || true
+
+# Exclude specific files or paths from the merge based on the input_exclude patterns
+if [[ -n "$input_exclude" ]]; then
+  while IFS= read -r exclude_pattern; do
+    exclude_pattern="${exclude_pattern#- }"
+    exclude_pattern="${exclude_pattern#\"}"
+    exclude_pattern="${exclude_pattern%\"}"
+    [[ -z "$exclude_pattern" ]] && continue
+    git checkout "$commit_hash" -- "$exclude_pattern" 2>/dev/null || true
+  done <<< "$input_exclude"
+fi
 
 # Display the status after checkout
 echo "Status Check: Post Checkout"
