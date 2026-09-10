@@ -30,9 +30,9 @@ jobs:
         with:
           from_branch: "master"
           to_branch: "stores/store-name/master-region"
-          exclude:
-            - "snippets/dev.liquid"
-            - "**example**"
+          exclude: |
+            snippets/dev.liquid
+            **example**
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 ```

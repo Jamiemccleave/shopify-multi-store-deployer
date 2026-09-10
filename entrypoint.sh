@@ -82,7 +82,7 @@ if [[ -n "$input_exclude" ]]; then
     exclude_pattern="${exclude_pattern#\"}"
     exclude_pattern="${exclude_pattern%\"}"
     [[ -z "$exclude_pattern" ]] && continue
-    git checkout "$commit_hash" -- "$exclude_pattern" 2>/dev/null || true
+    git checkout ${commit_hash} -- "$exclude_pattern" 2>/dev/null || true
   done <<< "$input_exclude"
 fi
 
@@ -104,11 +104,23 @@ else
   git add locales/\*.json 2>/dev/null || true
   git add config/settings_data.json 2>/dev/null || true
 
+  # Add excluded files or paths back to the staging area based on the input_exclude patterns
+  if [[ -n "$input_exclude" ]]; then
+    while IFS= read -r exclude_pattern; do
+      exclude_pattern="${exclude_pattern#- }"
+      exclude_pattern="${exclude_pattern#\"}"
+      exclude_pattern="${exclude_pattern%\"}"
+      [[ -z "$exclude_pattern" ]] && continue
+      git add "$exclude_pattern" 2>/dev/null || true
+    done <<< "$input_exclude"
+  fi
+
   # Commit the changes with a message indicating the branches involved in the merge
   git commit -m "GitHub Action: Merge ${input_from_branch} into ${input_to_branch}"
 
   # Display the status after pushing changes
-  echo "Status Check: Post Push "
+  echo "Status Check: Post Push"
+  git status
 
   # Push the changes to the 'to' branch on the origin remote
   git push origin ${input_to_branch}
