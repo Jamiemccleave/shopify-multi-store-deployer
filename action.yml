@@ -13,6 +13,10 @@ inputs:
     description: "Name of the branch to merge to"
     required: false
     default: "develop"
+  exclude:
+    description: "Newline-separated file or path patterns to exclude from the merge"
+    required: false
+    default: ""
   user_name:
     description: "User name for git commits"
     required: false
@@ -25,6 +29,10 @@ inputs:
     description: "Environment variable containing the token to use for push"
     required: false
     default: "GITHUB_TOKEN"
+  merge_locale_keys:
+    description: "Add new locale keys from from_branch to to_branch without overwriting existing values in to_branch"
+    required: false
+    default: "true"
 runs:
   using: "docker"
   image: "Dockerfile"

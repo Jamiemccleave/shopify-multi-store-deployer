@@ -30,6 +30,9 @@ jobs:
         with:
           from_branch: "master"
           to_branch: "stores/store-name/master-region"
+          exclude: |
+            snippets/dev.liquid
+            **example**
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 ```
@@ -45,6 +48,17 @@ The name of the branch from which changes will be merged (default `master`).
 ### `to_branch`
 
 The name of the branch into which changes will be merged (default `develop`).
+
+### `exclude`
+
+File or path patterns to leave unchanged on the target branch. Use one pattern per line; Git pathspec glob patterns such as `**example**` are supported. For example:
+
+```yml
+with:
+  exclude: |
+    snippets/dev.liquid
+    **example**
+```
 
 ### `user_name`
 
@@ -76,6 +90,15 @@ with:
 ```
 
 **Note:** Replace `YOUR_PUSH_TOKEN` with the name of your specific secret for the push token.
+
+### `merge_locale_keys`
+
+A boolean parameter that controls how `locales/*.json` files are handled (default `true`). Locale files on the 'to' branch are always kept, so text the client has changed in the Shopify admin (e.g. "Add to Cart" → "Add to Bag") is never overwritten. When this is `true`, any keys that exist in the 'from' branch but not in the 'to' branch are added to the 'to' branch's locale files. Existing values are never changed, and keys removed from the 'from' branch are kept. Set it to `false` to keep the 'to' branch's locale files exactly as they are.
+
+```yml
+with:
+  merge_locale_keys: false
+```
 
 ## Workflow
 
