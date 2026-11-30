@@ -8,6 +8,7 @@ echo
 echo "  'Multi Store Merge Bot' is using the following input:"
 echo "    - from_branch = '$INPUT_FROM_BRANCH'"
 echo "    - to_branch = '$INPUT_TO_BRANCH'"
+echo "    - exclude = '$INPUT_EXCLUDE'"
 echo "    - user_name = 'GitHub Action : Multi Store Merge Bot'"
 echo "    - user_email = '<>'"
 echo "    - push_token = $INPUT_PUSH_TOKEN"
@@ -17,6 +18,7 @@ echo
 # Setting the input branches and settings data as variables for later use
 input_from_branch="$INPUT_FROM_BRANCH"
 input_to_branch="$INPUT_TO_BRANCH"
+input_exclude="$INPUT_EXCLUDE"
 
 # Check if the push token environment variable is set; if not, terminate the script
 if [[ -z "${!INPUT_PUSH_TOKEN}" ]]; then
@@ -135,6 +137,17 @@ if [[ "${INPUT_MERGE_LOCALE_KEYS:-true}" == "true" ]]; then
   set -o xtrace
 fi
 
+# Exclude specific files or paths from the merge based on the input_exclude patterns
+if [[ -n "$input_exclude" ]]; then
+  while IFS= read -r exclude_pattern; do
+    exclude_pattern="${exclude_pattern#- }"
+    exclude_pattern="${exclude_pattern#\"}"
+    exclude_pattern="${exclude_pattern%\"}"
+    [[ -z "$exclude_pattern" ]] && continue
+    git checkout ${commit_hash} -- "$exclude_pattern" 2>/dev/null || true
+  done <<< "$input_exclude"
+fi
+
 # Display the status after checkout
 echo "Status Check: Post Checkout"
 git status
@@ -153,11 +166,23 @@ else
   git add locales/\*.json 2>/dev/null || true
   git add config/settings_data.json 2>/dev/null || true
 
+  # Add excluded files or paths back to the staging area based on the input_exclude patterns
+  if [[ -n "$input_exclude" ]]; then
+    while IFS= read -r exclude_pattern; do
+      exclude_pattern="${exclude_pattern#- }"
+      exclude_pattern="${exclude_pattern#\"}"
+      exclude_pattern="${exclude_pattern%\"}"
+      [[ -z "$exclude_pattern" ]] && continue
+      git add "$exclude_pattern" 2>/dev/null || true
+    done <<< "$input_exclude"
+  fi
+
   # Commit the changes with a message indicating the branches involved in the merge
   git commit -m "GitHub Action: Merge ${input_from_branch} into ${input_to_branch}"
 
   # Display the status after pushing changes
-  echo "Status Check: Post Push "
+  echo "Status Check: Post Push"
+  git status
 
   # Push the changes to the 'to' branch on the origin remote
   git push origin ${input_to_branch}

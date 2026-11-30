@@ -30,6 +30,9 @@ jobs:
         with:
           from_branch: "master"
           to_branch: "stores/store-name/master-region"
+          exclude: |
+            snippets/dev.liquid
+            **example**
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 ```
@@ -45,6 +48,17 @@ The name of the branch from which changes will be merged (default `master`).
 ### `to_branch`
 
 The name of the branch into which changes will be merged (default `develop`).
+
+### `exclude`
+
+File or path patterns to leave unchanged on the target branch. Use one pattern per line; Git pathspec glob patterns such as `**example**` are supported. For example:
+
+```yml
+with:
+  exclude: |
+    snippets/dev.liquid
+    **example**
+```
 
 ### `user_name`
 

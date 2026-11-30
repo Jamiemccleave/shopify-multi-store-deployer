@@ -13,6 +13,10 @@ inputs:
     description: "Name of the branch to merge to"
     required: false
     default: "develop"
+  exclude:
+    description: "Newline-separated file or path patterns to exclude from the merge"
+    required: false
+    default: ""
   user_name:
     description: "User name for git commits"
     required: false
