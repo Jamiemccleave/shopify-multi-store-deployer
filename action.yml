@@ -25,6 +25,10 @@ inputs:
     description: "Environment variable containing the token to use for push"
     required: false
     default: "GITHUB_TOKEN"
+  merge_locale_keys:
+    description: "Add new locale keys from from_branch to to_branch without overwriting existing values in to_branch"
+    required: false
+    default: "true"
 runs:
   using: "docker"
   image: "Dockerfile"

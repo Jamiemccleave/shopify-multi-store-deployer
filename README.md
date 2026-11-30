@@ -77,6 +77,15 @@ with:
 
 **Note:** Replace `YOUR_PUSH_TOKEN` with the name of your specific secret for the push token.
 
+### `merge_locale_keys`
+
+A boolean parameter that controls how `locales/*.json` files are handled (default `true`). Locale files on the 'to' branch are always kept, so text the client has changed in the Shopify admin (e.g. "Add to Cart" → "Add to Bag") is never overwritten. When this is `true`, any keys that exist in the 'from' branch but not in the 'to' branch are added to the 'to' branch's locale files. Existing values are never changed, and keys removed from the 'from' branch are kept. Set it to `false` to keep the 'to' branch's locale files exactly as they are.
+
+```yml
+with:
+  merge_locale_keys: false
+```
+
 ## Workflow
 
 The action operates by merging changes from the specified 'from' branch into the 'to' branch. During the merge process, specific files related to Shopify theme configurations (e.g., template JSON files, section JSON files, locale JSON files, and settings_data.json) are selectively checked out and added to the commit, providing a granular control over the merge operation.

@@ -10,7 +10,8 @@ echo "    - from_branch = '$INPUT_FROM_BRANCH'"
 echo "    - to_branch = '$INPUT_TO_BRANCH'"
 echo "    - user_name = 'GitHub Action : Multi Store Merge Bot'"
 echo "    - user_email = '<>'"
-echo "    - push_token = $INPUT_PUSH_TOKEN = ${!INPUT_PUSH_TOKEN}"
+echo "    - push_token = $INPUT_PUSH_TOKEN"
+echo "    - merge_locale_keys = '${INPUT_MERGE_LOCALE_KEYS:-true}'"
 echo
 
 # Setting the input branches and settings data as variables for later use
@@ -28,6 +29,60 @@ git config --global --add safe.directory "$GITHUB_WORKSPACE"
 git remote set-url origin https://x-access-token:${!INPUT_PUSH_TOKEN}@github.com/$GITHUB_REPOSITORY.git
 git config --global user.name "$INPUT_USER_NAME"
 git config --global user.email "$INPUT_USER_EMAIL"
+
+# Strip / capture the auto-generated /* ... */ header that Shopify adds to JSON files
+strip_json_header() { awk 'NR==1 && /^[[:space:]]*\/\*/ {c=1} c { if (/\*\//) c=0; next } {print}' "$1"; }
+get_json_header()   { awk 'NR==1 && !/^[[:space:]]*\/\*/ {exit} {print} /\*\// {exit}' "$1"; }
+
+# Add locale keys that exist in the 'from' branch but not in the 'to' branch.
+# Values that already exist in the 'to' branch (e.g. client edits made in the
+# Shopify admin) always win, so nothing the client has changed is overwritten.
+# Must run after the locale files have been restored from the pre-merge commit.
+merge_locale_keys() {
+  local from_ref="$1" base_ref="$2"
+  local tmp file added
+  tmp=$(mktemp -d)
+
+  echo
+  echo "  Merging new locale keys from '${from_ref}'"
+
+  while read -r file; do
+    # A locale file that only exists in the 'from' branch has already been
+    # brought across by the merge, so there is nothing to protect
+    if ! git cat-file -e "${base_ref}:${file}" 2>/dev/null; then
+      echo "    + ${file} (new file)"
+      continue
+    fi
+
+    git show "${from_ref}:${file}" > "${tmp}/src.raw"
+    strip_json_header "${tmp}/src.raw" > "${tmp}/src.json"
+    strip_json_header "${file}" > "${tmp}/dst.json"
+    get_json_header "${file}" > "${tmp}/header"
+
+    if ! jq empty "${tmp}/src.json" "${tmp}/dst.json" 2>/dev/null; then
+      echo "    ! ${file}: could not parse JSON, leaving the store version untouched"
+      continue
+    fi
+
+    # 'from' branch as the base, 'to' branch values win on every clash
+    jq -s '.[0] * .[1]' "${tmp}/src.json" "${tmp}/dst.json" > "${tmp}/merged.json"
+
+    # List the keys that were added; skip the file if there are none, so it isn't reformatted
+    added=$(jq -rn --slurpfile a "${tmp}/dst.json" --slurpfile b "${tmp}/merged.json" \
+      '([$b[0] | paths(scalars)] - [$a[0] | paths(scalars)])[] | map(tostring) | join(".")')
+
+    if [[ -z "${added}" ]]; then
+      continue
+    fi
+
+    echo "    ~ ${file}: added"
+    echo "${added}" | sed 's/^/        /'
+    cat "${tmp}/header" "${tmp}/merged.json" > "${file}"
+  done < <(git ls-tree -r --name-only "${from_ref}" -- locales | grep '\.json$' || true)
+
+  rm -rf "${tmp}"
+  echo
+}
 
 # Enable command tracing - each command is printed before it's executed
 set -o xtrace
@@ -72,6 +127,13 @@ git checkout ${commit_hash} templates/\*.json 2>/dev/null || true
 git checkout ${commit_hash} sections/\*.json 2>/dev/null || true
 git checkout ${commit_hash} locales/\*.json 2>/dev/null || true
 git checkout ${commit_hash} config/settings_data.json 2>/dev/null || true
+
+# Add any new locale keys from the 'from' branch without overwriting existing store values
+if [[ "${INPUT_MERGE_LOCALE_KEYS:-true}" == "true" ]]; then
+  set +o xtrace
+  merge_locale_keys "${input_from_branch}" "${commit_hash}"
+  set -o xtrace
+fi
 
 # Display the status after checkout
 echo "Status Check: Post Checkout"
